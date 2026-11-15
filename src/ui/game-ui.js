@@ -283,9 +283,14 @@ export class GameUI {
 
   renderDeck() {
     this.#text('deck-count', `Cartes : ${this.deck.length}/60`);
+    const progress = document.getElementById('deck-progress-fill');
+    if (progress?.style) {
+      progress.style.width = `${Math.min(100, (this.deck.length / 60) * 100)}%`;
+      progress.classList?.toggle?.('ready', this.deck.length >= 40 && this.deck.length <= 60);
+    }
     const el=document.getElementById('current-deck-list'); if(!el)return;
     const counts={}; this.deck.forEach(c=>counts[c.name]=(counts[c.name]||0)+1);
-    el.innerHTML=Object.entries(counts).map(([n,nr])=>`<div>${this.#esc(n)} ×${nr}</div>`).join('');
+    el.innerHTML=Object.entries(counts).map(([n,nr])=>`<div><span>${this.#esc(n)}</span><strong>×${nr}</strong></div>`).join('') || '<div class="deck-empty">Ajoutez des cartes pour commencer</div>';
   }
 
   #renderZone(id, cards, hidden) {
@@ -686,7 +691,7 @@ export class GameUI {
 
   #renderStack() {
     const el=document.getElementById('stack-items'); if(!el)return;
-    el.innerHTML=this.game.stack.items.slice().reverse().map(x=>`<div>${this.#esc(x.source?.name||x.type)} — ${x.controller}</div>`).join('');
+    el.innerHTML=this.game.stack.items.slice().reverse().map((x, i)=>`<div class="stack-item${i === 0 ? ' top' : ''}"><strong>${this.#esc(x.source?.name||x.type)}</strong><span> — ${x.controller === 'player' ? 'vous' : 'IA'}</span></div>`).join('') || '<div class="hint">La pile est vide.</div>';
     const btn=document.getElementById('resolve-stack'); if(btn) { btn.disabled=this.game.state.priorityHolder !== 'player'; btn.textContent=this.game.stack.isEmpty ? '↔️ Passer la priorité' : '↔️ Passer la priorité'; }
   }
 
