@@ -116,7 +116,9 @@ export class GameFacade {
     const cmd = command(type, payload, source);
     gameEvents.emit({ type: 'commandIssued', command: cmd });
 
-    const stateBefore = serializeState(this.state);
+    // V12.76 (G41) : `recordHistory = false` coupe les instantanés d'historique (2 sérialisations complètes par commande — 37 % du temps d'une partie headless) ; défaut : activé.
+    const recordHistory = this.recordHistory !== false;
+    const stateBefore = recordHistory ? serializeState(this.state) : null;
     const meta = {
       turn: this.turnManager?.turnNumber || 1,
       phase: this.turnManager?.phase || 'unknown',
@@ -175,7 +177,7 @@ export class GameFacade {
     this.subgames?.settle();
 
     // V8.15 — Record in history
-    this.history.record(type, payload, stateBefore, serializeState(this.state), meta);
+    if (recordHistory) this.history.record(type, payload, stateBefore, serializeState(this.state), meta);
 
     gameEvents.emit({ type: 'commandDispatched', command: cmd, state: this.state });
     return cmd;

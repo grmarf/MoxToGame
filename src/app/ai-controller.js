@@ -106,7 +106,32 @@ export function pickStackTarget(game, card, side, stackItem) {
   return options.find((o) => o.id === stackItem.id) || null;
 }
 
+/**
+ * V12.76 (G40) — Répondeur aux choix dont le contrôleur est l'IA.
+ * Audit de couverture : dans l'application réelle RIEN ne résolvait ces choix (l'interface ne traite que `player`) ; une capacité qui demande un choix à l'IA
+ * (Mana Vault engagée, Worms of the Earth, Erosion, Tetravus, Goblin Flotilla…) figeait la partie à son entretien. Ce répondeur est installé comme `chooser`
+ * du ChoiceService : il ne répond QU'AUX choix de l'IA et laisse ceux du joueur humain à l'interface.
+ * Politique PROVISOIRE (placeholder avant l'IA entraînée) : préférences par type de choix, sinon valeur par défaut du choix, sinon première option.
+ */
+export const AI_CHOICE_PREFS = {
+  erosion: ['pay-mana', 'pay-life', 'decline'],          // payer plutôt que perdre son terrain
+  flotilla: ['pay', 'decline'],
+  payToUntap: ['pay', 'decline'],
+  wormsOfTheEarth: ['decline'],                          // ne sacrifie jamais ses terrains et ne s'inflige pas 5 blessures
+};
+export function createAiChooser(choices, aiSide = AI_SIDE) {
+  return (choice) => {
+    if (!choice || choice.controller !== aiSide) return null;
+    const prefs = AI_CHOICE_PREFS[choice.type] || [];
+    const options = Array.isArray(choice.options) ? choice.options : [];
+    const candidates = [...prefs, choice.defaultValue, options[0], options.slice(0, Math.max(0, Number(choice.min ?? 0))), []];
+    for (const value of candidates) { if (value === undefined) continue; try { if (choices.validate(choice, value)) return value; } catch { /* candidat suivant */ } }
+    return null;
+  };
+}
+
 export function installAIController({ game, events }) {
+  game.choices?.setChooser?.(createAiChooser(game.choices)); // G40 : plus de gel sur un choix de l'IA
   let stepCount = 0;
   let turnToken = 0;          // incrémenté à chaque nouveau tour IA pour invalider les setTimeout en vol
   let attemptedThisPhase = new Set();

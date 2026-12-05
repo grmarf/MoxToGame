@@ -113,6 +113,89 @@ export function registerC92Effects(registry) {
   });
 
   // V12.76 (G32) : Tangle Kelp — « à l'arrivée de cette Aura, engagez la créature enchantée ».
+  // V12.76 (G34) : Earthbind — « si la créature enchantée a le vol, [l'Aura] lui inflige N blessures ». Le vol est lu SANS tenir compte de cette
+  // Aura (qui le retire justement) : on la détache le temps du calcul.
+  reg('damageEnchantedIfFlying', (ctx, effect) => {
+    const aura = ctx.sourceCard; const h = ctx.api.findPermanent(aura?.attachedTo); if (!h) return;
+    const uid = aura.attachedTo; aura.attachedTo = null; let flying = false;
+    try { flying = calculateCharacteristics(ctx.api.state, h).keywords.includes('flying'); } finally { aura.attachedTo = uid; }
+    if (!flying) return;
+    ctx.api.applyDamageToPermanent(h, Number(effect.amount || 2), { color: aura.color?.[0] || null, source: aura, meta: { effect: 'damageEnchantedIfFlying' } });
+    ctx.api.log?.(`${aura.name} inflige ${effect.amount || 2} blessures à ${h.name}.`, ctx.controllerKey); ctx.api.checkStateBasedDeaths?.();
+  });
+  // V12.76 (G36) : Abu Ja'far — « détruisez toutes les créatures qui le bloquent ou qu'il bloque ; elles ne peuvent pas être régénérées ».
+  // La source est déjà morte : on lit les liens attaquant/bloqueurs dans l'état du combat en cours (rien hors combat).
+  // V12.76 (G36) : Tetravus — « à votre entretien, retirez n marqueurs +1/+1 → n jetons Tetravite 1/1 volants (ne peuvent pas être enchantés) ».
+  // Les jetons gardent l'identité de leur Tetravus (`createdByUid`) : l'autre capacité n'exile que ceux créés AVEC LUI.
+  const askNumber = (ctx, max, prompt, apply) => {
+    const options = Array.from({ length: max + 1 }, (_, i) => i);
+    const done = (chosen, resumeCtx = ctx) => { if (!Number.isInteger(chosen) || chosen < 0 || chosen > max) return null; apply(resumeCtx, chosen); return chosen; };
+    const chosen = ctx.api.choose({ type: 'number', controller: ctx.controllerKey, options, min: 1, max: 1, prompt, defaultValue: 0 }, done);
+    return chosen != null ? done(chosen) : null;
+  };
+  reg('tetravusSplit', (ctx) => {
+    const me = ctx.api.findPermanent(ctx.sourceCard?.uid); if (!me) return null; const plus = (me.counters || []).filter((c) => c.type === '+1/+1').length; if (!plus) return null;
+    return askNumber(ctx, plus, `${me.name} : combien de marqueurs +1/+1 retirer (chaque marqueur devient un jeton Tetravite 1/1 volant) ?`, (rc, n) => {
+      if (!n) return; const live = rc.api.findPermanent(me.uid); if (!live) return; let left = n; live.counters = (live.counters || []).filter((c) => (c.type === '+1/+1' && left > 0) ? (left--, false) : true);
+      const side = rc.api.findPermSide(live) || rc.controllerKey;
+      const created = registry.resolve('createToken', { ...rc, controllerKey: side }, { type: 'createToken', amount: n, name: 'Tetravite', subtype: 'Tetravite', tokenType: 'Artifact Creature', color: [], power: 1, toughness: 1, keywords: ['flying'], controller: side });
+      for (const t of created || []) { t.createdByUid = live.uid; t.cantBeEnchanted = true; }
+      rc.api.log?.(`${live.name} : ${n} marqueur(s) retiré(s), ${n} jeton(s) Tetravite.`, side);
+    });
+  });
+  reg('tetravusMerge', (ctx) => {
+    const me = ctx.api.findPermanent(ctx.sourceCard?.uid); if (!me) return null; const side = ctx.api.findPermSide(me) || ctx.controllerKey;
+    const mine = () => ctx.api.state[side].battlefield.filter((p) => p.createdByUid === me.uid); if (!mine().length) return null;
+    return askNumber(ctx, mine().length, `${me.name} : combien de jetons Tetravite exiler (chacun donne un marqueur +1/+1) ?`, (rc, n) => {
+      if (!n) return; const live = rc.api.findPermanent(me.uid); if (!live) return; const toExile = mine().slice(0, n);
+      for (const t of toExile) { if (rc.api.zones?.exile) rc.api.zones.exile(t); else { const bf = rc.api.state[side].battlefield; bf.splice(bf.indexOf(t), 1); } }
+      live.counters = Array.isArray(live.counters) ? live.counters : []; for (let i = 0; i < toExile.length; i++) live.counters.push({ type: '+1/+1' });
+      rc.api.log?.(`${live.name} : ${toExile.length} jeton(s) exilé(s), ${toExile.length} marqueur(s) +1/+1.`, side);
+    });
+  });
+  // V12.76 (G38) : Necropolis — « exilez une carte créature de votre cimetière : mettez X marqueurs +0/+1 sur lui, X = valeur de mana de la carte exilée ».
+  // La carte est celle désignée (targetInfo graveyardCard) ou, à défaut, la créature de plus haute valeur de mana (limite : pas de fenêtre de choix).
+  reg('necropolisGrow', (ctx) => {
+    const side = ctx.controllerKey; const gy = ctx.api.state[side].graveyard; const me = ctx.api.findPermanent(ctx.sourceCard?.uid); if (!me) return;
+    const creatures = gy.filter((c) => /Creature/i.test(String(c.type || ''))); if (!creatures.length) return;
+    const card = (ctx.targetInfo?.kind === 'graveyardCard' && creatures.includes(ctx.targetInfo.card)) ? ctx.targetInfo.card : [...creatures].sort((a, b) => Number(b.cmc || 0) - Number(a.cmc || 0))[0];
+    const x = Math.max(0, Number(card.cmc || 0));
+    if (ctx.api.zones?.exile) ctx.api.zones.exile(card); else { ctx.api.state[side].graveyard = gy.filter((c) => c !== card); (ctx.api.state[side].exile = ctx.api.state[side].exile || []).push(card); }
+    me.counters = Array.isArray(me.counters) ? me.counters : []; for (let i = 0; i < x; i++) me.counters.push({ type: '+0/+1' });
+    ctx.api.log?.(`${me.name} : ${card.name} exilée, ${x} marqueur(s) +0/+1.`, side);
+  });
+  // V12.76 (G38) : Goblin Flotilla — début de chaque combat : son contrôleur peut payer {R} ; sinon, ce combat, la créature qui le bloque / qu'il bloque gagne l'initiative.
+  reg('flotillaCombat', (ctx) => {
+    const me = ctx.api.findPermanent(ctx.sourceCard?.uid); if (!me) return null; const side = ctx.api.findPermSide(me) || ctx.controllerKey;
+    const mark = (paid) => { me.flotillaUnpaidTurn = paid ? null : ctx.api.state.turnNumber; };
+    const apply = (chosen, rc = ctx) => { const p = rc.api.state[side]; if (chosen === 'pay' && canPayMana(p, '{R}')) { payMana(p, '{R}'); mark(true); rc.api.log?.(`${me.name} : {R} payé.`, side); return 'pay'; } mark(false); return 'decline'; };
+    const options = [...(canPayMana(ctx.api.state[side], '{R}') ? ['pay'] : []), 'decline'];
+    const chosen = ctx.api.choose({ type: 'flotilla', controller: side, options, prompt: `${me.name} : payez {R} pour que ses adversaires de combat ne gagnent pas l'initiative ?`, defaultValue: 'decline' }, apply);
+    return chosen != null ? apply(Array.isArray(chosen) ? chosen[0] : chosen) : null;
+  });
+  reg('flotillaGift', (ctx) => {
+    const me = ctx.api.findPermanent(ctx.sourceCard?.uid); const ev = ctx.triggerEvent || {}; if (!me || me.flotillaUnpaidTurn !== ctx.api.state.turnNumber) return;
+    const other = ev.attacker?.uid === me.uid ? ev.blocker : (ev.blocker?.uid === me.uid ? ev.attacker : null); const live = other?.uid ? ctx.api.findPermanent(other.uid) : null; if (!live) return;
+    live.tempKeywords = live.tempKeywords || []; if (!live.tempKeywords.includes('first strike')) live.tempKeywords.push('first strike');
+    ctx.api.log?.(`${me.name} : ${live.name} gagne l'initiative jusqu'à la fin du tour.`, ctx.controllerKey);
+  });
+  // V12.76 (G38) : Merseine — retire un marqueur net (capacité offerte à la créature enchantée, payée par son contrôleur).
+  reg('merseineRemoveNet', (ctx, effect) => {
+    const aura = ctx.api.findPermanent(effect.auraUid); if (!aura) return; const i = (aura.counters || []).findIndex((c) => c.type === 'net'); if (i < 0) return;
+    aura.counters.splice(i, 1); ctx.api.log?.(`${aura.name} : un marqueur net retiré (${(aura.counters || []).filter((c) => c.type === 'net').length} restant).`, ctx.controllerKey);
+  });
+  reg('merseine', () => {}); // l'Aura elle-même : ciblage de la créature ; le verrou de dégagement est lu depuis l'Aura (turn-manager)
+  reg('destroyCombatants', (ctx, effect) => {
+    const c = ctx.api.combatState?.(); const me = ctx.sourceCard?.uid; if (!c || !me) return;
+    const uidOf = (x) => x?.uid ?? x?.objectId ?? x; const victims = new Set();
+    for (const a of c.attackers || []) {
+      const blockers = (c.blockers?.[uidOf(a)] || []).map(uidOf);
+      if (uidOf(a) === me) blockers.forEach((b) => victims.add(b));
+      else if (blockers.includes(me)) victims.add(uidOf(a));
+    }
+    for (const uid of victims) { const p = ctx.api.findPermanent(uid); if (p && uid !== me) { ctx.api.log?.(`${ctx.sourceCard.name} : ${p.name} est détruite.`, ctx.controllerKey); ctx.api.destroyPermanent(p, { noRegen: !!effect.noRegen }); } }
+    ctx.api.checkStateBasedDeaths?.();
+  });
   reg('tapEnchanted', (ctx) => { const h = ctx.api.findPermanent(ctx.sourceCard?.attachedTo); if (h) { h.tapped = true; ctx.api.log?.(`${ctx.sourceCard.name} : ${h.name} est engagée.`, ctx.controllerKey); } });
 
   // V12.76 (G29) : Reset — « dégagez tous les terrains que vous contrôlez ».

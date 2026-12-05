@@ -25,7 +25,7 @@ export const SCENARIOS = [
       when: [{ attack: ['wall'], illegal: true }, { main: true }, { cast: 'Animate Wall', on: 'bear', illegal: /./ }, { cast: 'Animate Wall', on: 'wall', as: 'aura' }, { expect: { kw: ['wall', 'defender', false] } }, { attack: ['wall'] }],
       then: [{ kw: ['wall', 'defender', false] }] },
   ] },
-  curse('Wanderlust', BEARS, 'creature'), curse('Cursed Land', 'Plains', 'land'), curse('Erosion', 'Island', 'land'), curse('Feedback', 'Circle of Protection: Red', 'enchantment'),
+  curse('Wanderlust', BEARS, 'creature'), curse('Cursed Land', 'Plains', 'land'), /* V12.76 (G37) : Erosion n'est plus ici — « détruisez ce terrain sauf si le joueur paie {1} ou 1 PV » : voir test-v12-148 */ curse('Feedback', 'Circle of Protection: Red', 'enchantment'),
   { card: 'Holy Armor', contract: { when: [], then: [{ stats: ['host', 2, 4] }] }, runs: [
     { given: { ai: { battlefield: [{ name: BEARS, id: 'host' }] } },
       when: [{ cast: 'Holy Armor', on: 'host', as: 'aura' }, { expect: { stats: ['host', 2, 4] } }, { pool: { side: 'player', mana: {} } }, { activate: 'aura', side: 'player', illegal: /./ },

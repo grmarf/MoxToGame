@@ -36,7 +36,7 @@ const activate=(g,p,i=0,target=null)=>{g.action('activateAbility',{permanent:p,c
 // 14 Fear grants keyword
 {const g=setup(),t=add(g,'Grizzly Bears','ai');cast(g,'Fear',{kind:'permanent',uid:t.uid});assert.ok(calculateCharacteristics(g.state,t).keywords.includes('fear'));} // V12.76 : une Aura accorde son mot-clé par la couche continue (plus par tempKeywords, qui survivait au départ de l'aura : test-v12-123)
 // 16 Paralyze marks target as unable to untap / paralyzed
-{const g=setup(),t=add(g,'Grizzly Bears','ai');cast(g,'Paralyze',{kind:'permanent',uid:t.uid});assert.ok(t.paralyzed || t.paralyze || t.untapLocked || t.noUntap);}
+{const g=setup(),t=add(g,'Grizzly Bears','ai');cast(g,'Paralyze',{kind:'permanent',uid:t.uid});assert.ok(t.tapped, 'Paralyze engage la créature'); assert.ok(!t.cantUntap, 'V12.76 (G34) : plus de drapeau permanent — le verrou de dégagement se lit depuis l\'Aura attachée (voir test-v12-145)');}
 // 10 Iron Star : V12.76 (G32) — Oracle = « chaque fois qu'un joueur lance un sort rouge, vous pouvez payer {1} ; si vous le faites, gagnez 1 PV » (déclencheur, plus de prévention) ; comportement dans test-v12-143.
 {const g=setup(),p=add(g,'Iron Star');assert.ok(!(p.activated||[]).length);assert.ok(p.triggers.some(t=>t.event==='spellCast'&&t.condition.spellColor==='R'&&t.effect.type==='payToGainLife'));}
 // 11-15 Circles: each prevents one matching-color source only

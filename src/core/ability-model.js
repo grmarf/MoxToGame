@@ -50,6 +50,8 @@ export function isAbilityLegal(ability, { permanent = null, state, controller, c
   if (ability.onlyDuring && CAST_TIMINGS[ability.onlyDuring] && !isCastTimingLegal(ability.onlyDuring, state, controller)) return false;
   // V12.76 (G10) : Library of Alexandria (« seulement si vous avez exactement sept cartes en main »).
   if (ability.onlyIf?.handSize != null && (state?.[controller]?.hand?.length ?? 0) !== Number(ability.onlyIf.handSize)) return false;
+  // V12.76 (G38) : Necropolis — « exilez une carte créature de votre cimetière » : il faut en avoir une.
+  if (ability.onlyIf?.graveyardCreature && !(state?.[controller]?.graveyard || []).some((c) => /Creature/i.test(String(c?.type || '')))) return false;
   if (ability.tap && permanent?.tapped) return false;
   if (ability.tap && permanent && /Creature/i.test(String(permanent.type || '')) && permanent.summoningSickness) {
     const keywords = effectiveKeywords(state, permanent);

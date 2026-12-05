@@ -191,6 +191,7 @@ for (const card of coveredCards) {
   let targetInfo;
   switch (target) {
     case 'creature':
+    case 'permanentOrSpell': // V12.76 (G33) : Blue / Red Elemental Blast — cas « permanent » ici ; le cas « sort » est dans test-v12-144
     case 'creatureOrLand': // V12.76 (G19) : Fissure (créature ou terrain) — cas « créature » ici ; le cas « terrain » est dans test-v12-130
     case 'enchantedCreature': {
       // v12.74 : `colorRestriction` (Blue / Red Elemental Blast) est désormais appliqué : on prépare une

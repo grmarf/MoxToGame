@@ -640,6 +640,14 @@ export function registerAtomicEffects(registry) {
     }
   });
 
+  // V12.76 (G33) : Blue / Red Elemental Blast — « Choose one: counter target [couleur] spell ; or destroy target [couleur] permanent ».
+  // Le mode est dicté par la cible choisie (sort sur la pile → contrer ; permanent → détruire) ; la couleur est validée au lancement ET ici.
+  registry.register('elementalBlast', (ctx, effect) => {
+    const t = ctx.targetInfo;
+    if (t && (t.kind === 'stackItem' || t._kind === 'stackItem')) return registry.resolve('counterSpellColor', ctx, { ...effect, color: effect.colorRestriction });
+    return registry.resolve('destroy', ctx, effect);
+  });
+
   registry.register('counterUnlessPay', (ctx, effect) => {
     const { state, controllerKey, sourceCard, api, targetInfo, xValue } = ctx;
     // BUG N (audit v12.68) : le moteur normalise la cible en {kind:'stackItem'}

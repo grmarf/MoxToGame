@@ -50,14 +50,14 @@ function resolveStack() {
 // C21: Blue Elemental Blast structure
 {
   const beb = findCard('Blue Elemental Blast');
-  if (beb.effect.type !== 'destroy') throw new Error('Blue Elemental Blast: type incorrect');
+  if (beb.effect.type !== 'elementalBlast') throw new Error('Blue Elemental Blast: type incorrect'); // V12.76 (G33) : contrer un sort rouge OU détruire un permanent rouge
   console.log('OK Lot2-C21: Blue Elemental Blast structure');
 }
 
 // C22: Red Elemental Blast structure
 {
   const reb = findCard('Red Elemental Blast');
-  if (reb.effect.type !== 'destroy') throw new Error('Red Elemental Blast: type incorrect');
+  if (reb.effect.type !== 'elementalBlast') throw new Error('Red Elemental Blast: type incorrect'); // V12.76 (G33)
   console.log('OK Lot2-C22: Red Elemental Blast structure');
 }
 

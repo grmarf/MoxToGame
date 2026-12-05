@@ -16,8 +16,8 @@ import { CostService } from './costs/cost-system.js';
 import { keywordsOf, hasKeyword } from './keywords.js';
 import { normalizeCard, createPermanent } from './card-runtime.js';
 import { rngClock } from './rng-clock-service.js';
-import { getAbilities, isAbilityLegal, recordAbilityActivation } from './ability-model.js';
-import { applyContinuousEffects, calculateCharacteristics, effectiveTypes, intrinsicLandMana } from './continuous-effects.js';
+import { normalizeAbility, getAbilities, isAbilityLegal, recordAbilityActivation } from './ability-model.js';
+import { applyContinuousEffects, calculateCharacteristics, effectiveTypes, intrinsicLandMana, hasProtectionFromColors } from './continuous-effects.js';
 import { phaseAllowsPriority } from './turn/turn-rules.js';
 
 /**
@@ -185,7 +185,7 @@ export class NativeEngine {
         case 'cast': this.#castSpell(data.card, data.controller || this._state.activePlayer, data.target, data.x || 0); break;
         case 'playLand': this.#playLand(data.card, data.controller || this._state.activePlayer); break;
         case 'tapMana': this.#tapForMana(data.permanent, data.controller || this._state.activePlayer, data.color); break;
-        case 'activateAbility': { const p = data.permanent; const controller = data.controller || this._state.activePlayer; const side = this._state[controller]; const actual = side?.battlefield.find(x => x.uid === p?.uid || x.objectId === p?.objectId || x === p) || p; const abilities = getAbilities(actual, controller).filter(a => a.kind === 'activated'); const a = data.abilityIndex != null ? abilities[data.abilityIndex] : (data.ability ?? data.effect); this.#activateAbility(actual, a, controller, data.target, { sacrificeUid: data.sacrifice?.uid ?? data.sacrificeUid }); break; }
+        case 'activateAbility': { const p = data.permanent; const controller = data.controller || this._state.activePlayer; const side = this._state[controller]; const actual = side?.battlefield.find(x => x.uid === p?.uid || x.objectId === p?.objectId || x === p) || p; const abilities = this.#abilitiesFor(actual, controller).filter(a => a.kind === 'activated'); const a = data.abilityIndex != null ? abilities[data.abilityIndex] : (data.ability ?? data.effect); this.#activateAbility(actual, a, controller, data.target, { sacrificeUid: data.sacrifice?.uid ?? data.sacrificeUid }); break; }
         case 'nextPhase': this.turnManager.runPhase(); break;
         case 'passPriority': this.passPriorityFrom(data.controller || this._state.priorityHolder); break;
         case 'declareAttackers': this.turnManager.declareAttackers(data.attackers || []); break;
@@ -294,11 +294,16 @@ export class NativeEngine {
     // v12.74 : filtrage par la définition de la carte, avec le MÊME contrôle que le lancement
     // (#isLegalTarget) : l'UI et l'IA ne se voient plus proposer de cibles qui seront refusées.
     const FILTERABLE = new Set(['permanent', 'player', 'stackItem', 'libraryCard', 'graveyardCard']);
-    return list.filter((t) => {
+    // V12.76 (G41) : pendant CE filtrage (requête pure, l'état ne change pas), on met en cache l'énumération de base et la couleur de la source :
+    // #isLegalTarget ré-énumérait TOUTES les cibles pour chaque candidat (O(N²) calculs d'effets continus : 23 % du temps d'une partie headless).
+    const prevEnum = this._enumCache; const prevSrc = this._srcColors; this._enumCache = prevEnum || new Map(); this._srcColors = prevSrc || new Map();
+    try {
+      return list.filter((t) => {
       const n = this.#normalizeTarget(t, controller);
       if (!n || !FILTERABLE.has(n.kind)) return true;   // formes spéciales ({type:'self'}...) : inchangées
       try { return this.#isLegalTarget(cardEffect, controller, n, sourceCard); } catch { return false; }
-    });
+      });
+    } finally { this._enumCache = prevEnum; this._srcColors = prevSrc; }
   }
 
   #enumerateTargets(effectType, controller) {
@@ -337,6 +342,9 @@ export class NativeEngine {
       case 'counterCMC':
       case 'counterSpellColor':
       case 'counterUnlessPay':
+      // V12.76 (G33) : Elemental Blast = permanents ET sorts (la couleur est filtrée par #isLegalTarget)
+      case 'elementalBlast':
+        return [...allPerms, ...this.stack.items.filter(item => item.type === 'spell').map(item => ({ ...item, _kind: 'stackItem', name: item.source?.name || 'Sort', type: item.source?.type || 'Spell' }))];
       case 'counterSpellGainMana':   // v12.74 : Mana Drain n'était énuméré par aucun cas : aucune cible proposée
         // v12.74 : un contresort ne contre que des SORTS ; les capacités (déclenchées ou activées) sont exclues.
         return this.stack.items.filter(item => item.type === 'spell').map(item => ({
@@ -358,11 +366,23 @@ export class NativeEngine {
         return allPerms;
     }
   }
+  // V12.76 (G38) : capacités qu'une Aura OFFRE à la créature enchantée (`hostAbilities`) : Merseine — « payez le coût de mana de la créature enchantée : retirez
+  // un marqueur net ; seul le contrôleur de la créature enchantée peut l'activer ». Elles sont activées sur la CRÉATURE, par son contrôleur.
+  #abilitiesFor(p, controller) {
+    const base = getAbilities(p, controller); if (!p?.uid) return base; const st = this._state; const hostSide = st.player.battlefield.includes(p) ? 'player' : st.ai.battlefield.includes(p) ? 'ai' : null; const extra = [];
+    for (const a of [...st.player.battlefield, ...st.ai.battlefield]) {
+      if (a.attachedTo !== p.uid || !Array.isArray(a.hostAbilities)) continue;
+      for (const h of a.hostAbilities) { const n = normalizeAbility({ ...h, kind: 'activated', cost: h.cost === 'hostManaCost' ? (p.cost || '') : h.cost, controller: hostSide, effect: { ...h.effect, auraUid: a.uid } }, { source: p, controller }); if (n) extra.push({ ...n, controller: hostSide }); }
+    }
+    return [...base, ...extra];
+  }
   getAbilityOptions(permanentRef, controller) {
     const side=this._state[controller];
     const p=side.battlefield.find(x=>x.uid===permanentRef?.uid) || permanentRef;
     if(!p || !side.battlefield.includes(p)) return [];
-    return getAbilities(p, controller).filter(a=>a.kind==='activated' && isAbilityLegal(a,{permanent:p,state:this._state,controller,canPay:(s,c,x)=>this.costService.canPay(controller,c,{controller,permanent:p,xValue:x})}));
+    // V12.76 (G35) : on ne garde que les capacités LÉGALES, mais `activateAbility` indexe la liste COMPLÈTE : chaque option porte donc son indice réel
+    // (`index`). Sans lui, l'option n°0 de Basalt Monolith dégagé (« mana ») visait « {3} : dégagez » (illégale) — le clic échouait.
+    return this.#abilitiesFor(p, controller).filter(a=>a.kind==='activated').map((a, index)=>({ ...a, index })).filter(a=>isAbilityLegal(a,{permanent:p,state:this._state,controller,canPay:(s,c,x)=>this.costService.canPay(controller,c,{controller,permanent:p,xValue:x})}));
   }
 
   choose(spec) {
@@ -542,7 +562,13 @@ export class NativeEngine {
     const side = this._state[controller];
     const rawMana = permanent.tapAbility || null;
     const effect = rawMana
-      ? { type: 'mana', color: (rawMana.produces === 'any' || rawMana.chooseColorAmount) ? 'any' : (rawMana.produces || undefined), amount: rawMana.chooseColorAmount || 1 }
+      ? (() => {
+        // V12.76 (G35) : « {T} : ajoutez {C}{C}{C} » (Mana Vault, Basalt Monolith) — une production faite d'UNE seule couleur répétée donne autant de mana
+        // (même règle que #tapForMana) ; sinon `produces` valait « CCC » comme couleur : « Mana produit invalide » par la voie des capacités activées.
+        const pr = String(rawMana.produces || '');
+        const repeated = pr.length > 1 && pr !== 'any' && [...pr].every((ch) => ch === pr[0]);
+        return { type: 'mana', color: (pr === 'any' || rawMana.chooseColorAmount) ? 'any' : (repeated ? pr[0] : (pr || undefined)), amount: rawMana.chooseColorAmount || (repeated ? pr.length : 1) };
+      })()
       : ability.effect;
     if(!effect?.type || effect.type !== 'mana') throw new Error('Capacité de mana invalide.');
 
@@ -710,6 +736,8 @@ export class NativeEngine {
       const id = targetInfo.id || targetInfo.uid || targetInfo;
       const item = this.stack.items.find(it => it.id === id);
       if (!item) return false;
+      // V12.76 (G33) : Blue / Red Elemental Blast — « contrez un sort ROUGE / BLEU » : couleur effective du sort.
+      if (effect.colorRestriction && !(effectiveTypes(this._state, item.source).color || item.source?.color || []).includes(effect.colorRestriction)) return false;
       // v12.74 : seuls les SORTS sont des cibles de contresort / copie (pas les capacités), et
       // `condition: 'creatureSpell'` (Remove Soul) n'était lue nulle part : il contrait n'importe quel sort.
       if (item.type !== 'spell') return false;
@@ -735,7 +763,9 @@ export class NativeEngine {
     }
     if (targetInfo.kind !== 'permanent') return false;
 
-    const candidates = this.getValidTargets(effect.type === 'damage' && restriction === 'anyTarget' ? 'anyTarget' : effect.type, controller);
+    const enumKey = effect.type === 'damage' && restriction === 'anyTarget' ? 'anyTarget' : effect.type;
+    let candidates = this._enumCache?.get(`${enumKey}|${controller}`);
+    if (!candidates) { candidates = this.getValidTargets(enumKey, controller); this._enumCache?.set(`${enumKey}|${controller}`, candidates); }
     const uid = targetInfo.uid || targetInfo.id || targetInfo;
     const candidate = candidates.find(t =>
       t === targetInfo ||
@@ -744,6 +774,16 @@ export class NativeEngine {
       (targetInfo.side != null && t.kind === targetInfo.kind && t.side === targetInfo.side)
     );
     if (!candidate) return false;
+    // V12.76 (G33) : PROTECTION contre une couleur = « ne peut pas être ciblé » par une source de cette couleur (sort, Aura ou capacité,
+    // quel que soit son contrôleur). Seuls les dégâts et le blocage étaient protégés : Swords to Plowshares exilait Black Knight.
+    if (sourceCard) {
+      const live = candidate.perm || targetInfo.perm || this.findPermanent?.(uid);
+      let srcColors = this._srcColors?.get(sourceCard);
+      if (!srcColors) { try { srcColors = effectiveTypes(this._state, sourceCard).color || []; } catch { srcColors = sourceCard.color || []; } this._srcColors?.set(sourceCard, srcColors); }
+      if (live && hasProtectionFromColors(this._state, live, srcColors)) return false;
+      // V12.76 (G36) : « cette créature ne peut pas être enchantée » (jetons Tetravite).
+      if (live?.cantBeEnchanted && /\bAura\b/i.test(String(sourceCard.subtype || '')) ) return false;
+    }
     // v12.74 : `colorRestriction` (Blue / Red Elemental Blast : « détruisez le permanent ROUGE / BLEU ciblé »)
     // n'était lu nulle part : ces sorts pouvaient viser n'importe quel permanent. On lit la couleur
     // EFFECTIVE (effets continus inclus) du permanent visé.

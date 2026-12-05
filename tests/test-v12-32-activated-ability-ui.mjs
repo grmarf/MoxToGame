@@ -10,5 +10,5 @@ assert.ok(ui.includes('abilityPermanentUid'));
 assert.ok(ui.includes("this.dispatch('activateAbility'"));
 assert.ok(facade.includes("getAbilityOptions(permanent, controller = 'player')"));
 assert.ok(facade.includes('this.engine.getAbilityOptions(permanent, controller)'));
-assert.ok(engine.includes("getAbilities(p, controller).filter(a=>a.kind==='activated'"));
+assert.ok(engine.includes("this.#abilitiesFor(p, controller).filter(a=>a.kind==='activated'")); // V12.76 (G38) : getAbilities + capacités offertes par les Auras (Merseine)
 console.log('V12.32 activated-ability UI PASS');

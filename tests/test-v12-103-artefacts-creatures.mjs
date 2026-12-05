@@ -137,13 +137,13 @@ for (const [name, cost] of [['Clay Statue', { C: 2 }], ['Diabolic Machine', { C:
 { const g = newGame(); const s = play(g, 'ai', 'Su-Chi'); zero(g); cast(g, 'Fissure', 'player', pT(s)); assert.deepEqual(g.state.ai.mana, { ...FULL, ...{} } && g.state.ai.mana); assert.equal(g.state.ai.mana.C, 4, 'Su-Chi adverse : son contrôleur reçoit le mana'); assert.equal(g.state.player.mana.C, FULL.C - FULL.C + (g.state.player.mana.C), 'sans effet pour vous'); }
 { const g = newGame(); const s = play(g, 'player', 'Su-Chi'); zero(g); cast(g, 'Boomerang', 'ai', pT(s)); assert.equal(g.state.player.mana.C, 0, 'renvoyé en main : aucun mana'); }
 
-// ── Tetravus : arrive avec trois jetons Tétravite 1/1 avec vol ───────────
-{ const g = newGame(); cast(g, 'Tetravus', 'player'); const tokens = field(g, 'player').filter((p) => p.name === 'Tetravite');
-  assert.equal(tokens.length, 3, 'exactement trois jetons (régression : permanentEntered était émis deux fois)'); for (const t of tokens) { assert.deepEqual(pt(g, t), [1, 1]); assert.ok(kws(g, t).includes('flying'), 'jeton avec vol'); assert.equal(t.controller, 'player'); assert.ok(/Artifact/.test(calculateCharacteristics(g.state, t).type) && /Creature/.test(calculateCharacteristics(g.state, t).type), 'jeton artefact-créature'); }
-  assert.ok(field(g, 'player').some((p) => p.name === 'Tetravus'), 'Tetravus lui-même est en jeu'); assert.equal(field(g, 'ai').length, 0); }
-{ const g = newGame(); cast(g, 'Tetravus', 'ai'); assert.equal(field(g, 'ai').filter((p) => p.name === 'Tetravite').length, 3, 'chez l\'adversaire aussi'); assert.equal(field(g, 'player').length, 0); }
-{ const g = newGame(); const c = cast(g, 'Tetravus', 'player'); fissure(g, field(g, 'player').find((p) => p.name === 'Tetravus')); assert.equal(field(g, 'player').filter((p) => p.name === 'Tetravite').length, 3, 'les jetons restent après la mort de Tetravus'); void c; }
-{ const g = newGame(); cast(g, 'Tetravus', 'player'); const before = field(g, 'player').length; cast(g, 'Ornithopter', 'player'); assert.equal(field(g, 'player').filter((p) => p.name === 'Tetravite').length, 3, 'un autre permanent qui arrive ne crée aucun jeton'); assert.equal(field(g, 'player').length, before + 1); }
+// ── Tetravus : arrive avec TROIS MARQUEURS +1/+1 (V12.76 G36 ; avant : trois jetons d'emblée, ce qui n'est pas l'Oracle) ──────────────
+const plus = (p) => (p.counters || []).filter((c) => c.type === '+1/+1').length;
+{ const g = newGame(); cast(g, 'Tetravus', 'player'); const tv = field(g, 'player').find((p) => p.name === 'Tetravus'); assert.ok(tv, 'Tetravus est en jeu');
+  assert.equal(plus(tv), 3, 'exactement trois marqueurs (régression : permanentEntered était émis deux fois)'); assert.deepEqual(pt(g, tv), [4, 4], '1/1 + 3 marqueurs'); assert.ok(kws(g, tv).includes('flying'));
+  assert.equal(field(g, 'player').filter((p) => p.name === 'Tetravite').length, 0, 'aucun jeton à l\'arrivée'); assert.equal(field(g, 'ai').length, 0); }
+{ const g = newGame(); cast(g, 'Tetravus', 'ai'); assert.equal(plus(field(g, 'ai').find((p) => p.name === 'Tetravus')), 3, 'chez l\'adversaire aussi'); assert.equal(field(g, 'player').length, 0); }
+{ const g = newGame(); cast(g, 'Tetravus', 'player'); cast(g, 'Ornithopter', 'player'); assert.equal(plus(field(g, 'player').find((p) => p.name === 'Tetravus')), 3, 'un autre permanent qui arrive n\'ajoute aucun marqueur'); }
 
 // ── Coal Golem : {3} : sacrifiez-le, ajoutez {R}{R}{R} ──────────────────
 { const g = newGame(); const c = put(g, 'player', 'Coal Golem'); act(g, c, undefined, { ...ZERO, C: 3 }); assert.ok(!has(g, c), 'sacrifié'); assert.deepEqual(g.state.player.mana, { ...ZERO, R: 3 }, '{3} dépensés, {R}{R}{R} ajoutés'); assert.ok(g.state.player.graveyard.some((x) => x.name === 'Coal Golem'), 'au cimetière'); }
@@ -162,11 +162,10 @@ for (const kw of ['flying', 'trample', 'first strike', 'banding']) {
 { const g = newGame(); const u = put(g, 'player', "Urza's Avenger"); for (const kw of ['flying', 'trample']) { g.state.player.mana = { ...FULL }; g.state.priorityHolder = 'player'; g.dispatch('ACTIVATE_ABILITY', { permanent: cur(g, u), abilityIndex: 0, ability: cur(g, u).activated[0] }, 'player'); settle(g, () => kw); }
   assert.ok(kws(g, u).includes('flying') && kws(g, u).includes('trample'), 'activations cumulables'); }
 
-// ── Necropolis : défenseur, force = créatures dans VOTRE cimetière ───────
-{ const g = newGame(); const n = put(g, 'player', 'Necropolis'); assert.deepEqual(pt(g, n), [0, 1], 'cimetière vide'); assert.ok(kws(g, n).includes('defender'));
-  g.state.player.graveyard.push({ ...by('Hill Giant'), uid: 'g1', owner: 'player' }, { ...by('Serra Angel'), uid: 'g2', owner: 'player' }, { ...by('Lightning Bolt'), uid: 'g3', owner: 'player' }, { ...by('Yotian Soldier'), uid: 'g5', owner: 'player' });
-  g.state.ai.graveyard.push({ ...by('Hill Giant'), uid: 'g4', owner: 'ai' });
-  assert.deepEqual(pt(g, n), [3, 1], '3 créatures à vous (le sort et le cimetière adverse ne comptent pas ; artefact-créature compte) ; endurance inchangée'); }
-{ const g = newGame(); const n = put(g, 'player', 'Necropolis'); const v = put(g, 'player', 'Hill Giant'); assert.deepEqual(pt(g, n), [0, 1]); fissure(g, v); assert.deepEqual(pt(g, cur(g, n)), [1, 1], 'une créature qui meurt augmente la force'); }
+// ── Necropolis : défenseur 0/1 ; « exilez une carte créature de votre cimetière : X marqueurs +0/+1 » (V12.76 G38 ; avant : force = créatures au cimetière, ce qui n'est pas l'Oracle) ──
+{ const g = newGame(); const n = put(g, 'player', 'Necropolis'); assert.deepEqual(pt(g, n), [0, 1], 'base 0/1'); assert.ok(kws(g, n).includes('defender'));
+  g.state.player.graveyard.push({ ...by('Hill Giant'), uid: 'g1', owner: 'player' }, { ...by('Lightning Bolt'), uid: 'g3', owner: 'player' }); g.state.ai.graveyard.push({ ...by('Hill Giant'), uid: 'g4', owner: 'ai' });
+  assert.deepEqual(pt(g, n), [0, 1], 'des créatures au cimetière ne modifient plus la force (voir test-v12-149 pour l\'exil et les marqueurs)'); }
+{ const g = newGame(); const n = put(g, 'player', 'Necropolis'); const v = put(g, 'player', 'Hill Giant'); assert.deepEqual(pt(g, n), [0, 1]); fissure(g, v); assert.deepEqual(pt(g, cur(g, n)), [0, 1], 'une créature qui meurt ne change plus la force'); }
 
 console.log(`OK V12.75 lot G : ${ARTIFACT_CREATURES.length} créatures-artefacts vérifiées en partie réelle (cas positifs et négatifs).`);

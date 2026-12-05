@@ -616,6 +616,8 @@ export class StackController {
           if (wasCreature) gameEvents.emit({ type: 'creatureDied', permanent: p, graveyardUid: moved?.uid || null, side, reason: 'destroy', toughness: lkToughness });
         }
       },
+      // V12.76 (G36) : Abu Ja'far — « les créatures qui le bloquent ou qu'il bloque » : l'état du combat en cours (null hors combat).
+      combatState: () => stack.combat?.combat || null,
       findPermSide: (p) => state.player.battlefield.includes(p) ? 'player' : state.ai.battlefield.includes(p) ? 'ai' : null,
       shuffle: (a) => rngClock.shuffle(a),
       uid: () => rngClock.uuid('p'),

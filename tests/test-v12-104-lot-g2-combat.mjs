@@ -163,15 +163,8 @@ for (const n of LOT) assert.equal(by(n).effectStatus, 'implemented', `${n} : sta
   g.state.turnNumber = 9; assert.deepEqual(atkIds(g), [turtle.uid], 'tour 9 : n\'a pas attaqué au tour 7 -> peut');
 }
 
-// ── 9. Tangle Kelp / Merseine : la créature enchantée n'attaque pas ─────
-// V12.76 (G32) : Tangle Kelp n'interdit PAS d'attaquer (Oracle : engagée à l'arrivée, ne se dégage pas si elle a attaqué) : voir test-v12-143. Seule Merseine est vérifiée ici.
-for (const aura of ['Merseine']) {
-  const g = newGame();
-  const host = put(g, 'player', 'Hill Giant'); const other = put(g, 'player', 'Gray Ogre');
-  const a = cast(g, aura, host);
-  assert.ok(a && a.attachedTo === host.uid, `${aura} attachée`);
-  assert.deepEqual(atkIds(g), [other.uid], `${aura} : seule la créature enchantée est empêchée`);
-  g.state.player.battlefield = g.state.player.battlefield.filter((p) => p.uid !== a.uid);
-  assert.deepEqual(atkIds(g).sort(), [host.uid, other.uid].sort(), `${aura} : plus d'Aura, elle attaque à nouveau`);
-}
+// ── 9. Merseine : n'interdit PAS d'attaquer (V12.76 G38 : Oracle = trois marqueurs net ; la créature enchantée ne se dégage pas tant qu'il en reste) ──
+// Tangle Kelp : voir test-v12-143 ; Merseine (verrou de dégagement, marqueurs, paiement) : voir test-v12-149.
+{ const g = newGame(); const host = put(g, 'player', 'Hill Giant'); const other = put(g, 'player', 'Gray Ogre'); const a = cast(g, 'Merseine', host);
+  assert.ok(a && a.attachedTo === host.uid, 'Merseine attachée'); assert.deepEqual(atkIds(g).sort(), [host.uid, other.uid].sort(), 'Merseine n\'interdit pas d\'attaquer'); }
 console.log('test-v12-104 OK');

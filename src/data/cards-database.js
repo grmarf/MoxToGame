@@ -1446,10 +1446,10 @@ const CARDS = [
     ],
     "type": "Instant",
     "rarity": "Common",
-    "text_fr": "Détruisez une créature rouge ou contrez un sort rouge.",
+    "text_fr": "Choisissez un mode — contrez le sort rouge ciblé ; ou détruisez le permanent rouge ciblé.",
     "effect": {
-      "type": "destroy",
-      "target": "creature",
+      "type": "elementalBlast",
+      "target": "permanentOrSpell",
       "colorRestriction": "R"
     },
     "sets": [
@@ -3443,7 +3443,7 @@ const CARDS = [
     ],
     "type": "Enchantment",
     "rarity": "Common",
-    "text_fr": "La créature enchantée ne se dégage pas tant que le joueur ne paie pas {B}.",
+    "text_fr": "Enchanter : créature.\nQuand Paralyze arrive sur le champ de bataille, engagez la créature enchantée.\nLa créature enchantée ne se dégage pas pendant l'étape de dégagement de son contrôleur.\nÀ l'entretien du contrôleur de la créature enchantée, ce joueur peut payer {4}. S'il le fait, dégagez la créature.",
     "effect": {
       "type": "paralyze",
       "target": "creature"
@@ -3452,7 +3452,13 @@ const CARDS = [
       "LEB"
     ],
     "keywords": [],
-    "triggers": [],
+    "triggers": [
+      {
+        "event": "upkeepStarted",
+        "condition": { "enchantedControllerUpkeep": true },
+        "effect": { "type": "payToUntapEnchanted", "cost": "{4}" }
+      }
+    ],
     "isLand": false,
     "isCreature": false,
     "isPermanent": true,
@@ -4196,7 +4202,7 @@ const CARDS = [
     ],
     "type": "Enchantment",
     "rarity": "Common",
-    "text_fr": "La créature enchantée perd le vol.",
+    "text_fr": "Enchanter : créature.\nQuand Earthbind arrive sur le champ de bataille, si la créature enchantée a le vol, Earthbind lui inflige 2 blessures.\nLa créature enchantée perd le vol.",
     "effectStatus": "implemented",
     "effect": {
       "type": "removeKeyword",
@@ -4207,7 +4213,13 @@ const CARDS = [
       "LEB"
     ],
     "keywords": [],
-    "triggers": [],
+    "triggers": [
+      {
+        "event": "permanentEntered",
+        "condition": { "sourceSelf": true },
+        "effect": { "type": "damageEnchantedIfFlying", "amount": 2 }
+      }
+    ],
     "isLand": false,
     "isCreature": false,
     "isPermanent": true,
@@ -4845,10 +4857,10 @@ const CARDS = [
     ],
     "type": "Instant",
     "rarity": "Common",
-    "text_fr": "Détruisez une créature bleue ou contrez un sort bleu.",
+    "text_fr": "Choisissez un mode — contrez le sort bleu ciblé ; ou détruisez le permanent bleu ciblé.",
     "effect": {
-      "type": "destroy",
-      "target": "creature",
+      "type": "elementalBlast",
+      "target": "permanentOrSpell",
       "colorRestriction": "U"
     },
     "sets": [
@@ -7863,7 +7875,7 @@ const CARDS = [
     "power": 0,
     "toughness": 1,
     "rarity": "Uncommon",
-    "text_fr": "Quand Abu Ja'far meurt, détruisez la créature qui l'a tuée.",
+    "text_fr": "Quand Abu Ja'far meurt, détruisez toutes les créatures qui le bloquent ou qu'il bloque. Elles ne peuvent pas être régénérées.",
     "triggers": [
       {
         "event": "creatureDied",
@@ -7871,8 +7883,8 @@ const CARDS = [
           "sourceSelf": true
         },
         "effect": {
-          "type": "destroy",
-          "target": "killer"
+          "type": "destroyCombatants",
+          "noRegen": true
         }
       }
     ],
@@ -10614,8 +10626,8 @@ const CARDS = [
     ],
     "type": "Instant",
     "rarity": "Common",
-    "text_fr": "Détruisez l'artefact ciblé. Son contrôleur gagne autant de PV que son CMC.",
-    "effect": {"type": "destroy", "target": "artifact", "gainLifeCmc": "controller"},
+    "text_fr": "Détruisez l'artefact ciblé. Il ne peut pas être régénéré. Son contrôleur gagne autant de PV que sa valeur de mana.",
+    "effect": {"type": "destroy", "target": "artifact", "gainLifeCmc": "controller", "noRegen": true},
     "sets": [
       "ATQ"
     ],
@@ -11512,7 +11524,7 @@ const CARDS = [
     "power": 1,
     "toughness": 1,
     "rarity": "Rare",
-    "text_fr": "Vol. Arrive avec trois jetons Tétravite 1/1 avec vol.",
+    "text_fr": "Vol.\nTétravus arrive avec trois marqueurs +1/+1.\nÀ votre entretien, vous pouvez retirer n'importe quel nombre de marqueurs +1/+1 de Tétravus. Si vous le faites, créez autant de jetons Tétravite, artefacts créatures 1/1 incolores avec le vol et « Cette créature ne peut pas être enchantée ».\nÀ votre entretien, vous pouvez exiler n'importe quel nombre de jetons créés avec Tétravus. Si vous le faites, mettez autant de marqueurs +1/+1 sur Tétravus.",
     "effectStatus": "implemented",
     "sets": [
       "ATQ"
@@ -11520,7 +11532,7 @@ const CARDS = [
     "keywords": [
       "flying"
     ],
-    "triggers": [{"event": "permanentEntered", "condition": {"sourceSelf": true}, "effect": {"type": "createToken", "amount": 3, "name": "Tetravite", "subtype": "Tetravite", "tokenType": "Artifact Creature", "color": [], "power": 1, "toughness": 1, "keywords": ["flying"]}}],
+    "triggers": [{"event": "permanentEntered", "condition": {"sourceSelf": true}, "effect": {"type": "addCounter", "counter": "+1/+1", "amount": 3}}, {"event": "upkeepStarted", "condition": {"controllerUpkeep": true, "sourceSelf": true}, "effect": {"type": "tetravusSplit"}}, {"event": "upkeepStarted", "condition": {"controllerUpkeep": true, "sourceSelf": true}, "effect": {"type": "tetravusMerge"}}],
     "isLand": false,
     "isCreature": true,
     "isPermanent": true,
@@ -17009,7 +17021,8 @@ const CARDS = [
       "LEG"
     ],
     "keywords": [
-      "protection"
+      "protection",
+      "protectionB"
     ],
     "triggers": [],
     "isLand": false,
@@ -20069,7 +20082,7 @@ const CARDS = [
     ],
     "type": "Enchantment",
     "rarity": "Common",
-    "text_fr": "À l'entretien du contrôleur du terrain enchanté, il perd 1 PV.",
+    "text_fr": "Enchanter : terrain.\nÀ l'entretien du contrôleur du terrain enchanté, détruisez ce terrain, sauf si ce joueur paie {1} ou 1 PV.",
     "sets": [
       "DRK"
     ],
@@ -20080,7 +20093,7 @@ const CARDS = [
     "subtype": "Aura",
     "img": "img/erosion.jpeg",
     "effect": {"type": "enchant", "target": "land"},
-    "triggers": [{"event": "upkeepStarted", "condition": {"enchantedControllerUpkeep": true, "sourceSelf": true}, "effect": {"type": "damageEventPlayer", "amount": 1}}],
+    "triggers": [{"event": "upkeepStarted", "condition": {"enchantedControllerUpkeep": true, "sourceSelf": true}, "effect": {"type": "erosionUpkeep"}}],
     "effectStatus": "implemented",
     "id": 790
   },
@@ -20804,7 +20817,7 @@ const CARDS = [
   },
   {
     "name": "Worms of the Earth",
-    "static": [{"type": "cantPlayLands"}],
+    "static": [{"type": "cantPlayLands"}, {"type": "landsCantEnter"}],
     "cost": "{2}{B}{B}{B}",
     "cmc": 5,
     "color": [
@@ -20812,12 +20825,12 @@ const CARDS = [
     ],
     "type": "Enchantment",
     "rarity": "Rare",
-    "text_fr": "Les joueurs ne peuvent pas jouer de terrains.",
+    "text_fr": "Les joueurs ne peuvent pas jouer de terrains.\nLes terrains ne peuvent pas entrer sur le champ de bataille.\nAu début de chaque entretien, tout joueur peut sacrifier deux terrains de son choix ou subir 5 blessures de Worms of the Earth. Si un joueur le fait, détruisez Worms of the Earth.",
     "sets": [
       "DRK"
     ],
     "keywords": [],
-    "triggers": [],
+    "triggers": [{"event": "upkeepStarted", "condition": {}, "effect": {"type": "wormsOfTheEarth"}}],
     "isLand": false,
     "isCreature": false,
     "isPermanent": true,
@@ -22075,7 +22088,7 @@ const CARDS = [
     "power": 0,
     "toughness": 1,
     "rarity": "Uncommon",
-    "text_fr": "Défenseur. Force égale au nombre de créatures dans votre cimetière.",
+    "text_fr": "Défenseur.\nExilez une carte créature de votre cimetière : mettez X marqueurs +0/+1 sur Necropolis, X étant la valeur de mana de la carte exilée.",
     "effectStatus": "implemented",
     "sets": [
       "DRK"
@@ -22083,7 +22096,7 @@ const CARDS = [
     "keywords": [
       "defender"
     ],
-    "static": [{"type": "dynamicPT", "powerSource": "graveyardCreatureCount", "onlyPower": true}],
+    "activated": [{"cost": "", "tap": false, "onlyIf": {"graveyardCreature": true}, "effect": {"type": "necropolisGrow"}}],
     "triggers": [],
     "isLand": false,
     "isCreature": true,
@@ -22791,7 +22804,8 @@ const CARDS = [
       "FEM"
     ],
     "keywords": [
-      "protection"
+      "protection",
+      "protectionB"
     ],
     "triggers": [],
     "isLand": false,
@@ -22949,7 +22963,8 @@ const CARDS = [
   },
   {
     "name": "Merseine",
-    "effect": {"type": "grantKeyword", "keyword": "cantAttack", "target": "creature"},
+    "effect": {"type": "merseine", "target": "creature"},
+    "hostAbilities": [{"cost": "hostManaCost", "tap": false, "effect": {"type": "merseineRemoveNet"}}],
     "cost": "{2}{U}{U}",
     "cmc": 4,
     "color": [
@@ -22957,12 +22972,12 @@ const CARDS = [
     ],
     "type": "Enchantment",
     "rarity": "Common",
-    "text_fr": "La créature enchantée ne peut pas attaquer.",
+    "text_fr": "Enchanter : créature.\nMerseine arrive avec trois marqueurs net.\nLa créature enchantée ne se dégage pas pendant l'étape de dégagement de son contrôleur tant que Merseine a un marqueur net.\nPayez le coût de mana de la créature enchantée : retirez un marqueur net de Merseine. Seul le contrôleur de la créature enchantée peut activer cette capacité.",
     "sets": [
       "FEM"
     ],
     "keywords": [],
-    "triggers": [],
+    "triggers": [{"event": "permanentEntered", "condition": {"sourceSelf": true}, "effect": {"type": "addCounter", "counter": "net", "amount": 3}}],
     "isLand": false,
     "isCreature": false,
     "isPermanent": true,
@@ -23441,7 +23456,8 @@ const CARDS = [
     "activated": [{ "cost": "{B}", "tap": false, "effect": { "type": "addKeywordUntilEnd", "keyword": "first strike" } }, { "cost": "{B}{B}", "tap": false, "effect": { "type": "pumpSelf", "power": 1, "toughness": 0 } }],
     "effectStatus": "implemented",
     "keywords": [
-      "protection"
+      "protection",
+      "protectionW"
     ],
     "triggers": [],
     "isLand": false,
@@ -23754,17 +23770,16 @@ const CARDS = [
     "power": 2,
     "toughness": 2,
     "rarity": "Rare",
-    "text_fr": "{Islandwalk}. {R} : +1/+1 jusqu'à la fin du tour.",
+    "text_fr": "Traversée des îles.\nAu début de chaque combat, à moins que vous ne payiez {R}, chaque fois que Goblin Flotilla bloque ou est bloqué par une créature ce combat, cette créature gagne l'initiative jusqu'à la fin du tour.",
     "sets": [
       "FEM"
     ],
-    "activated": [{ "cost": "{R}", "tap": false, "effect": { "type": "pumpSelf", "power": 1, "toughness": 1 } }],
     "effectStatus": "implemented",
     "keywords": [
       "landwalk",
       "islandwalk"
     ],
-    "triggers": [],
+    "triggers": [{"event": "combatStarted", "condition": {}, "effect": {"type": "flotillaCombat"}}, {"event": "creatureBlocked", "condition": {"selfInBlock": true}, "effect": {"type": "flotillaGift"}}],
     "isLand": false,
     "isCreature": true,
     "isPermanent": true,

@@ -44,7 +44,13 @@ const protectedBear = { uid: 'q_bear2', objectId: 'q_bear2_obj', name: 'Grizzly 
 game.state.ai.battlefield = [protectedBear];
 const blast2 = card('Psionic Blast');
 game.state.player.hand = [blast2];
-game.dispatch('CAST_SPELL', { card: blast2, target: { kind: 'permanent', uid: protectedBear.uid } }, 'player');
-resolve();
-assert.equal(protectedBear.damageMarked, 0, 'Une créature avec protection contre le bleu ne doit subir aucun dégât de Psionic Blast.');
+// V12.76 (G33) : la protection interdit désormais de CIBLER cette créature : le lancer est refusé (et le sort reste en main).
+assert.throws(() => game.dispatch('CAST_SPELL', { card: blast2, target: { kind: 'permanent', uid: protectedBear.uid } }, 'player'), /illégale/, 'lancer refusé sur une créature protégée du bleu');
+// La protection ACQUISE après le lancement (avant la résolution) doit encore empêcher les dégâts : on la retire puis la rend après le lancer.
+// (un lancer refusé restaure l'état : on reprend les objets VIVANTS, pas les références d'avant le refus)
+{ const live = game.state.ai.battlefield[0]; live.keywords = []; mana('player');
+  game.dispatch('CAST_SPELL', { card: game.state.player.hand[0], target: { kind: 'permanent', uid: live.uid } }, 'player');
+  game.state.ai.battlefield[0].keywords = ['protectionU'];
+  resolve();
+  assert.equal(game.state.ai.battlefield[0].damageMarked, 0, 'Une créature avec protection contre le bleu ne doit subir aucun dégât de Psionic Blast.'); }
 console.log('OK V12.65.2: damageAndGain respecte la protection contre la couleur de la source sur une créature.');

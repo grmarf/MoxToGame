@@ -1,0 +1,182 @@
+{
+  "parties": 60,
+  "fins": {
+    "win": 60
+  },
+  "toursMoyens": 14,
+  "statique": {
+    "effetsSansHandler": [
+      {
+        "type": "grantKeyword",
+        "geréHorsRegistre": true,
+        "cards": [
+          "Lance (effet [implemented])",
+          "Flight (effet [implemented])",
+          "Burrowing (effet [implemented])",
+          "Lure (effet [implemented])",
+          "Fishliver Oil (effet [implemented])",
+          "Eternal Warrior (effet [implemented])"
+        ]
+      },
+      {
+        "type": "colorChangeWord",
+        "geréHorsRegistre": false,
+        "cards": [
+          "Sleight of Mind (effet)"
+        ]
+      },
+      {
+        "type": "untapX",
+        "geréHorsRegistre": false,
+        "cards": [
+          "Candelabra of Tawnos (activée)"
+        ]
+      },
+      {
+        "type": "mill",
+        "geréHorsRegistre": false,
+        "cards": [
+          "Millstone (activée)"
+        ]
+      }
+    ]
+  },
+  "commandes": {
+    "nextPhase": 8019,
+    "passPriority": 7985,
+    "action:tapMana": 3071,
+    "declareAttackers": 778,
+    "action:playLand": 740,
+    "castSpell": 363,
+    "declareBlockers": 34
+  },
+  "choix": {
+    "libraryCard": {
+      "demandes": 3,
+      "controleurs": [
+        "ai"
+      ],
+      "tailles": [
+        11,
+        14
+      ]
+    },
+    "flotilla": {
+      "demandes": 4,
+      "controleurs": [
+        "player"
+      ],
+      "tailles": [
+        1
+      ]
+    },
+    "handCards": {
+      "demandes": 6,
+      "controleurs": [
+        "player",
+        "ai"
+      ],
+      "tailles": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "payToUntap": {
+      "demandes": 9,
+      "controleurs": [
+        "ai"
+      ],
+      "tailles": [
+        1
+      ]
+    },
+    "keepTapped": {
+      "demandes": 2,
+      "controleurs": [
+        "player"
+      ],
+      "tailles": [
+        1
+      ]
+    },
+    "lookTopBottom": {
+      "demandes": 2,
+      "controleurs": [
+        "player",
+        "ai"
+      ],
+      "tailles": [
+        3
+      ]
+    },
+    "number": {
+      "demandes": 1,
+      "controleurs": [
+        "player"
+      ],
+      "tailles": [
+        4
+      ]
+    },
+    "chooseSource": {
+      "demandes": 1,
+      "controleurs": [
+        "player"
+      ],
+      "tailles": [
+        8
+      ]
+    }
+  },
+  "capacitesActivees": {
+    "commandesActivateAbility": 0,
+    "permanentsAvecCapaciteOfferte": 39,
+    "offertesJamaisActivees": 39,
+    "exemples": [
+      "Oasis (399)",
+      "Island of Wak-Wak (363)",
+      "City of Shadows (196)",
+      "Ley Druid (152)",
+      "Scarwood Hag (118)",
+      "Psionic Entity (117)",
+      "Pendelhaven (98)",
+      "Maze of Ith (94)",
+      "Grapeshot Catapult (82)",
+      "Living Wall (82)",
+      "Wyluli Wolf (76)",
+      "King Suleiman (73)",
+      "Dwarven Demolition Team (70)",
+      "Prodigal Sorcerer (66)",
+      "Merfolk Assassin (57)",
+      "Combat Medic (55)",
+      "Hammerheim (52)",
+      "Scavenger Folk (51)",
+      "Ghosts of the Damned (46)",
+      "Order of Leitbur (43)",
+      "Radjan Spirit (41)",
+      "Wall of Fire (39)",
+      "Armor Thrull (37)",
+      "Strip Mine (31)",
+      "Urborg (31)"
+    ]
+  },
+  "cartesCastees": 212,
+  "typesDeChoixJamaisRencontres": [
+    "chooseCreatureToSacrifice",
+    "chooseKeyword",
+    "chooseMountains",
+    "color",
+    "counterUnlessPay",
+    "damageOrGain",
+    "erosion",
+    "farrelStrike",
+    "manaColor",
+    "payAnyAmount",
+    "payToGainLife",
+    "sacrificeOrDamage",
+    "upkeepCost",
+    "wormsOfTheEarth"
+  ]
+}

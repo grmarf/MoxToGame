@@ -22,6 +22,7 @@ const EVENT_MAP = Object.freeze({
   spellCast: 'spellCast',
   playerLost: 'playerLost',
   upkeepStarted: 'upkeepStarted',
+  combatStarted: 'combatStarted', // V12.76 (G38) : « au début de chaque combat » (Goblin Flotilla) — l'événement était émis mais jamais écouté
   endStepStarted: 'endStepStarted',
   drawStepStarted: 'drawStepStarted',
   artifactAbilityActivated: 'artifactAbilityActivated', // V12.76 : Haunting Wind

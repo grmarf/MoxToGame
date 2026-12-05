@@ -273,7 +273,8 @@ export class TurnManager {
       // perm.cantUntap (mécanisme distinct, alimenté par des effets comme
       // paralyze) bloquait le dégagement.
       if (attackedLast.has(perm) && calculateCharacteristics(state, perm).keywords.includes('nountapifattackedlastturn')) continue; // V12.76 (G32) Tangle Kelp
-      if (perm.tapped && !perm.cantUntap && !perm.tapAbility?.doesntUntap && !(Array.isArray(perm.keywords) && perm.keywords.includes('doesntUntap'))) { // V12.75 : « ne se dégage pas » portée par un mot-clé (Brass Man) n'était pas lue
+      const lockedByAura = [...state.player.battlefield, ...state.ai.battlefield].some((a) => a.attachedTo === perm.uid && (a.effect?.type === 'paralyze' || a.auraEffect?.type === 'paralyze' || (a.effect?.type === 'merseine' && (a.counters || []).some((c) => c.type === 'net')))); // V12.76 (G34) : Paralyze ; (G38) : Merseine tant qu'il reste un marqueur net
+      if (perm.tapped && !lockedByAura && !perm.cantUntap && !perm.tapAbility?.doesntUntap && !(Array.isArray(perm.keywords) && perm.keywords.includes('doesntUntap'))) { // V12.75 : « ne se dégage pas » portée par un mot-clé (Brass Man) n'était pas lue
         if (noCreatures && /\bCreature\b/i.test(String(effectiveTypes(state, perm).type || ''))) continue;
         if (oneLand && /\bLand\b/i.test(String(effectiveTypes(state, perm).type || ''))) {
           if (landsUntapped >= 1) continue; // le choix du terrain est automatique (premier terrain engagé)

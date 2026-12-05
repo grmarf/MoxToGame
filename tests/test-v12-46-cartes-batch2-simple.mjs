@@ -46,10 +46,9 @@ const destroy = (g,p) => { const s={name:'Test Destroy',type:'Instant',effect:{t
   const g=setup(), p=add(g,'Carrion Ants'); g.state.player.mana.C=1; activate(g,p);
   assert.deepEqual(p.tempBuffs.at(-1),{power:1,toughness:1}); assertNoMana(g,p);
 }
-// 3 Goblin Flotilla
+// 3 Goblin Flotilla (V12.76 G38 : plus de « {R} : +1/+1 » ; traversée des îles + initiative aux créatures de combat — voir test-v12-149)
 {
-  const g=setup(), p=add(g,'Goblin Flotilla'); assert.ok(p.keywords.includes('islandwalk'));
-  g.state.player.mana.R=1; activate(g,p); assert.deepEqual(p.tempBuffs.at(-1),{power:1,toughness:1}); assertNoMana(g,p);
+  const g=setup(), p=add(g,'Goblin Flotilla'); assert.ok(p.keywords.includes('islandwalk')); assert.equal(g.getAbilityOptions(p,'player').length,0);
 }
 // 4 Flying Carpet
 {

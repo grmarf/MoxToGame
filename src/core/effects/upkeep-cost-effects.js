@@ -278,6 +278,60 @@ export function registerUpkeepCostEffects(registry) {
     return chosen != null ? applyChoice(Array.isArray(chosen) ? chosen[0] : chosen) : null;
   });
 
+  // V12.76 (G34) : Paralyze — « à l'entretien du contrôleur de la créature ENCHANTÉE, il peut payer {4} ; si c'est fait, dégagez-la ».
+  // V12.76 (G37) : Erosion — « à l'entretien du contrôleur du terrain enchanté, détruisez ce terrain, sauf si ce joueur paie {1} ou 1 PV ».
+  registry.register('erosionUpkeep', (ctx, e) => {
+    const aura = ctx.sourceCard; const host = aura?.attachedTo ? ctx.api.findPermanent(aura.attachedTo) : null; const hostSide = host ? ctx.api.findPermSide(host) : null;
+    if (!host || !hostSide) return null;
+    const apply = (chosen, rc = ctx) => {
+      const p = rc.api.state[hostSide];
+      if (chosen === 'pay-mana' && canPayMana(p, '{1}')) { payMana(p, '{1}'); rc.api.log?.(`${aura.name} : {1} payé, ${host.name} est conservé.`, hostSide); return 'pay-mana'; }
+      if (chosen === 'pay-life') { p.life -= 1; rc.api.log?.(`${aura.name} : 1 PV payé, ${host.name} est conservé.`, hostSide); return 'pay-life'; } // perte de vie (pas des blessures)
+      const live = rc.api.findPermanent(host.uid); if (live) { rc.api.log?.(`${aura.name} : ${host.name} est détruit.`, hostSide); rc.api.destroyPermanent(live, {}); rc.api.checkStateBasedDeaths?.(); }
+      return 'decline';
+    };
+    const options = [...(canPayMana(ctx.api.state[hostSide], '{1}') ? ['pay-mana'] : []), 'pay-life', 'decline'];
+    const chosen = ctx.api.choose({ type: 'erosion', controller: hostSide, options, prompt: `${aura.name} : payez {1} ou 1 PV pour conserver ${host.name} (sinon il est détruit).`, defaultValue: 'decline' }, apply);
+    return chosen != null ? apply(Array.isArray(chosen) ? chosen[0] : chosen) : null;
+  });
+
+  // V12.76 (G37) : Worms of the Earth — « à chaque entretien, tout joueur peut sacrifier deux terrains ou subir 5 blessures de Worms ; si un joueur le fait, détruisez Worms ».
+  // Le joueur actif est interrogé en premier, puis l'autre ; dès qu'un joueur accepte, Worms est détruit. Les terrains sacrifiés sont choisis par le moteur
+  // (engagés d'abord) — limite connue : le joueur ne désigne pas lui-même les deux terrains.
+  registry.register('wormsOfTheEarth', (ctx, e) => {
+    const worms = ctx.api.findPermanent(ctx.sourceCard?.uid); if (!worms) return null;
+    const first = ctx.api.state.activePlayer === 'ai' ? 'ai' : 'player'; const order = [first, first === 'ai' ? 'player' : 'ai'];
+    const lands = (side) => ctx.api.state[side].battlefield.filter((p) => /Land/.test(String(p.type || '')));
+    const ask = (i) => {
+      if (i >= order.length || !ctx.api.findPermanent(worms.uid)) return null; const side = order[i];
+      const options = [...(lands(side).length >= 2 ? ['sacrifice'] : []), 'damage', 'decline'];
+      const apply = (chosen, rc = ctx) => {
+        if (chosen === 'sacrifice' && lands(side).length >= 2) { const pick = [...lands(side)].sort((a, b) => Number(!!b.tapped) - Number(!!a.tapped)).slice(0, 2); for (const l of pick) rc.api.destroyPermanent(l, { sacrifice: true }); }
+        else if (chosen === 'damage') { const opts = { color: 'B', source: worms, meta: { effect: 'wormsOfTheEarth' } }; if (rc.api.applyDamageToPlayer) rc.api.applyDamageToPlayer(side, 5, opts); else rc.api.state[side].life -= 5; }
+        else return ask(i + 1);
+        const live = rc.api.findPermanent(worms.uid); if (live) rc.api.destroyPermanent(live, {}); rc.api.checkStateBasedDeaths?.(); return chosen;
+      };
+      const chosen = ctx.api.choose({ type: 'wormsOfTheEarth', controller: side, options, prompt: `${worms.name} : sacrifier deux terrains ou subir 5 blessures pour détruire ${worms.name} ?`, defaultValue: 'decline' }, apply);
+      return chosen != null ? apply(Array.isArray(chosen) ? chosen[0] : chosen) : null;
+    };
+    return ask(0);
+  });
+
+  registry.register('payToUntapEnchanted', (ctx, e) => {
+    const aura = ctx.sourceCard; const host = aura?.attachedTo ? ctx.api.findPermanent(aura.attachedTo) : null;
+    const hostSide = host ? ctx.api.findPermSide(host) : null;
+    if (!host || !hostSide || !host.tapped) return null;
+    const applyChoice = (chosen, resumeCtx = ctx) => {
+      const p = resumeCtx.api.state[hostSide];
+      if (chosen === 'pay' && canPayMana(p, e.cost)) { payMana(p, e.cost); host.tapped = false; resumeCtx.api.log(`${aura.name} : ${e.cost} payé, ${host.name} est dégagée.`, hostSide); return { choice: 'pay', paid: true }; }
+      return { choice: 'decline', paid: false };
+    };
+    const can = canPayMana(ctx.api.state[hostSide], e.cost);
+    const chosen = ctx.api.choose({ type: 'payToUntap', controller: hostSide, options: can ? ['pay', 'decline'] : ['decline'],
+      prompt: can ? `${aura.name} : payez ${e.cost} pour dégager ${host.name} ?` : `${aura.name} : vous ne pouvez pas payer ${e.cost}.`, defaultValue: 'decline' }, applyChoice);
+    return chosen != null ? applyChoice(Array.isArray(chosen) ? chosen[0] : chosen) : null;
+  });
+
   registry.register('payToUntap', (ctx, e) => {
     const perm = ctx.api.findPermanent(ctx.sourceCard?.uid) || ctx.sourceCard;
     if (!perm || !perm.tapped) return null;

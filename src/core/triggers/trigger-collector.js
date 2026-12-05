@@ -107,6 +107,10 @@ function matchesCondition(condition, event, context) {
     if (condition.otherNotSubtype && String(other.subtype || '').toLowerCase().split(/\s+/).includes(String(condition.otherNotSubtype).toLowerCase())) return false;
     if (condition.otherMaxToughness != null && !(calculateCharacteristics(context.state, other).toughness <= condition.otherMaxToughness)) return false;
   }
+  // V12.76 (G38) : Goblin Flotilla — « chaque fois que Goblin Flotilla bloque ou est bloqué par une créature » : la source est l'un des deux acteurs du blocage.
+  if (condition.selfInBlock) {
+    const me = context.source?.uid; if (!me || !((event.attacker && sameStableIdentity(event.attacker, { uid: me })) || (event.blocker && sameStableIdentity(event.blocker, { uid: me })))) return false;
+  }
   // Farrel's Mantle : « chaque fois que la créature enchantée attaque et n'est pas bloquée ».
   if (condition.enchantedUnblocked) {
     const hostUid = context.source?.attachedTo; if (!hostUid || !event.attacker || !sameStableIdentity(event.attacker, { uid: hostUid })) return false;

@@ -19,7 +19,7 @@
 
 import { gameEvents } from './event-bus.js';
 import { tapPermanent } from './permanent-tap.js';
-import { calculateCharacteristics } from './continuous-effects.js';
+import { calculateCharacteristics, effectiveTypes, hasProtectionFromColors } from './continuous-effects.js';
 
 /**
  * @typedef {Object} SBAEvent
@@ -392,6 +392,20 @@ export class StateBasedActions {
                 && allPerms.some((b) => b !== perm && b.attachedTo === target.uid && grants(b))) {
               this.#putIntoGraveyard(perm, side, 'auraIllegal', events, state);
               events[events.length - 1].type = 'auraDetached';
+            } else {
+              // V12.76 (G39) : règle 702.16c — une Aura DONT LA COULEUR est celle d'une protection de l'hôte est mise au cimetière. Exception de texte des Wards
+              // (« cet effet ne retire pas [ce Ward] ») : l'Aura qui accorde elle-même cette protection reste, tant que l'hôte ne l'a pas par ailleurs (mots-clés propres).
+              const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+              const grantedColor = (a) => { const e = a.effect; if (e?.type !== 'addKeyword') return null; const k = [].concat(e.keywords || e.keyword || []).map((x) => String(x).toLowerCase());
+                if (k.includes('protection') && e.color) return COLOR[String(e.color).toLowerCase()] || String(e.color).toUpperCase(); const m = k.map((x) => /^protection([wubrg])$/.exec(x)?.[1]).find(Boolean); return m ? m.toUpperCase() : null; };
+              let auraColors = []; try { auraColors = effectiveTypes(state, perm).color || []; } catch { auraColors = perm.color || []; }
+              const own = grantedColor(perm); const printed = (target.keywords || []).map((x) => String(x).toLowerCase());
+              const exempt = (c) => own === c && !printed.includes('protection' + c.toLowerCase());
+              const illegal = (auraColors || []).some((c) => !exempt(String(c).toUpperCase()) && hasProtectionFromColors(state, target, [c]));
+              if (illegal || (target.cantBeEnchanted && perm.attachedTo)) {
+                this.#putIntoGraveyard(perm, side, 'auraIllegal', events, state);
+                events[events.length - 1].type = 'auraDetached';
+              }
             }
           }
         }

@@ -283,14 +283,9 @@ export class GameUI {
 
   renderDeck() {
     this.#text('deck-count', `Cartes : ${this.deck.length}/60`);
-    const progress = document.getElementById('deck-progress-fill');
-    if (progress?.style) {
-      progress.style.width = `${Math.min(100, (this.deck.length / 60) * 100)}%`;
-      progress.classList?.toggle?.('ready', this.deck.length >= 40 && this.deck.length <= 60);
-    }
     const el=document.getElementById('current-deck-list'); if(!el)return;
     const counts={}; this.deck.forEach(c=>counts[c.name]=(counts[c.name]||0)+1);
-    el.innerHTML=Object.entries(counts).map(([n,nr])=>`<div><span>${this.#esc(n)}</span><strong>×${nr}</strong></div>`).join('') || '<div class="deck-empty">Ajoutez des cartes pour commencer</div>';
+    el.innerHTML=Object.entries(counts).map(([n,nr])=>`<div>${this.#esc(n)} ×${nr}</div>`).join('');
   }
 
   #renderZone(id, cards, hidden) {
@@ -395,7 +390,8 @@ export class GameUI {
       if (side==='player' && this.started) {
         const abilities = this.game.getAbilityOptions?.(p, 'player') || [];
         if (abilities.length) { this.#renderAbilitySelection(p); return; }
-        if (String(p.type || '').includes('Land')) this.dispatch('action',{action:'tapMana',data:{permanent:p,controller:'player'}});
+        // V12.76 (G35) : les Moxen (artefacts à `produces`, sans capacité activée listée) se tapent aussi d'un clic, comme les terrains.
+        if (String(p.type || '').includes('Land') || (p.produces && !p.tapped)) this.dispatch('action',{action:'tapMana',data:{permanent:p,controller:'player'}});
       }
     });
   }
@@ -538,13 +534,13 @@ export class GameUI {
       const freshAbilities = fresh ? (this.game.getAbilityOptions?.(fresh, 'player') || []) : [];
       const ability = freshAbilities[index];
       if (!fresh || !ability) { this.log('Cette capacité n’est plus légale.', 'system'); this.#closeAbilitySelection(); return; }
-      this.pendingAbilitySelection = { permanentUid: fresh.uid, abilityIndex: index };
+      this.pendingAbilitySelection = { permanentUid: fresh.uid, abilityIndex: ability.index ?? index }; // V12.76 (G35) : indice RÉEL (la liste affichée est filtrée)
       this.#closeAbilitySelection();
       const effectType = ability.effect?.type || ability.effects?.[0]?.type;
       if (effectType && this.game.targeting?.needsTarget(effectType)) {
         const targets = this.game.targeting.validTargets(effectType, 'player');
         if (!targets.length) { this.log(`Aucune cible légale pour la capacité de ${fresh.name}.`, 'system'); this.pendingAbilitySelection = null; return; }
-        this.pendingTargetSelection = { abilityPermanentUid: fresh.uid, abilityIndex: index, effectType, targets: targets.map(t=>targetKey(t)).filter(Boolean), selectedKey: null };
+        this.pendingTargetSelection = { abilityPermanentUid: fresh.uid, abilityIndex: ability.index ?? index, effectType, targets: targets.map(t=>targetKey(t)).filter(Boolean), selectedKey: null };
         this.#renderTargetSelection(); return;
       }
       this.#activateSelectedAbility(null);
@@ -691,7 +687,7 @@ export class GameUI {
 
   #renderStack() {
     const el=document.getElementById('stack-items'); if(!el)return;
-    el.innerHTML=this.game.stack.items.slice().reverse().map((x, i)=>`<div class="stack-item${i === 0 ? ' top' : ''}"><strong>${this.#esc(x.source?.name||x.type)}</strong><span> — ${x.controller === 'player' ? 'vous' : 'IA'}</span></div>`).join('') || '<div class="hint">La pile est vide.</div>';
+    el.innerHTML=this.game.stack.items.slice().reverse().map(x=>`<div>${this.#esc(x.source?.name||x.type)} — ${x.controller}</div>`).join('');
     const btn=document.getElementById('resolve-stack'); if(btn) { btn.disabled=this.game.state.priorityHolder !== 'player'; btn.textContent=this.game.stack.isEmpty ? '↔️ Passer la priorité' : '↔️ Passer la priorité'; }
   }
 

@@ -58,7 +58,7 @@ export function registerC7Effects(registry) {
   // V12.75 : Siren's Call — TOUTES les créatures adverses présentes à la résolution doivent attaquer ce tour si elles le peuvent.
   reg('forceAttackAll',(ctx)=>{ const opp=opponent(ctx.controllerKey); let n=0; for(const p of ctx.state[opp].battlefield){ if(/\bCreature\b/i.test(String(p.type||''))){p.mustAttack=true;p.mustAttackTurn=ctx.state.turnNumber;n++;} } ctx.api.log?.(`${ctx.sourceCard?.name||'Effet'} : ${n} créature(s) adverse(s) doivent attaquer ce tour.`,ctx.controllerKey); });
   reg('mustBeBlocked',(ctx,effect)=>{ const t=findPermanent(ctx.state,ctx.targetInfo); if(t){t.mustBeBlocked=true;t.tempBuffs=[...(t.tempBuffs||[]),{power:Number(effect.power||0),toughness:Number(effect.toughness||0)}];} });
-  reg('paralyze',(ctx)=>{const t=findPermanent(ctx.state,ctx.targetInfo);if(t){tapPermanent(ctx.state,t,{reason:'effect'});t.cantUntap=true;t.paralyze=true;}});
+  reg('paralyze',(ctx)=>{const t=findPermanent(ctx.state,ctx.targetInfo);if(t){tapPermanent(ctx.state,t,{reason:'effect'});}}); // V12.76 (G34) : « engagez la créature » est un effet UNIQUE ; le verrou de dégagement est lu depuis l'Aura attachée (turn-manager), il part avec elle
 
   // ── Characteristic changes (V12.3: kept as direct markers for now;
   // full continuous-effect migration is Phase-2 work for aura cleanup) ──
