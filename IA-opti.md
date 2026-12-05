@@ -396,6 +396,141 @@ L’auto-jeu est dépendant des graines, des decks et des décisions. Augmenter 
 
 L’environnement IA actuel ne couvre pas encore toutes les fenêtres de décision du moteur. Les sources de mana spéciales ne sont pas toutes proposées comme actions et `simulate()` renvoie `null`. Un seul environnement doit être utilisé par processus à cause de l’horloge aléatoire et du bus d’événements globaux du moteur.
 
+## 12. Entraînement champion / challenger intégré
+
+Le paquet `ia-training/` est maintenant intégré au dépôt. Il contient :
+
+- une politique linéaire pondérée (`ia-training/policy/`) ;
+- un moteur de matchs appariés avec échange des camps (`ia-training/training/match.js`) ;
+- l’évolution `(1+lambda)` avec criblage, confirmation Wilson et archive des anciens champions ;
+- un optimiseur sep-CMA-ES (`ia-training/training/optimizers/`) ;
+- des tests unitaires et des bancs synthétiques ;
+- un test d’intégration contre le véritable `src/ai/game-env.js`.
+
+Le branchement utilisé est le suivant :
+
+```text
+ia-training/training/run.js
+        |
+        +--> workers Node.js
+        |       |
+        |       +--> ia-training/policy/policy.js
+        |       +--> ia-training/training/match.js
+        |       +--> src/ai/game-env.js  <-- createEnv()
+        |
+        +--> champion.json / archive.json / history.jsonl
+```
+
+Le catalogue des caractéristiques est volontairement identique entre `ia-training/policy/catalog.js` et `src/ai/catalog.js`. Le lanceur importe `createEnv` depuis le moteur grâce à l’option `--env`; il n’y a donc pas de copie parallèle des règles du jeu.
+
+### Tester le paquet d’entraînement
+
+Depuis la racine du dépôt :
+
+```bash
+# Tests propres au paquet ia-training
+npm run test:ia-training
+
+# Test de branchement sur le vrai moteur MoxToGame
+npm run test:ai-integration
+
+# Tous les tests du moteur et de l’entraînement
+npm run test:all
+```
+
+Le test d’intégration lance quatre parties appariées avec la politique par défaut et vérifie que l’environnement avance sans action illégale.
+
+### Lancer une courte expérience de validation
+
+Ne pas commencer par les valeurs par défaut sur un PC lent : une génération complète peut lancer beaucoup de parties. Utiliser d’abord une expérience courte et écrire les sorties dans `.ia-training/`, dossier ignoré par Git :
+
+```bash
+mkdir -p .ia-training/smoke
+node ia-training/training/run.js \
+  --env ./src/ai/game-env.js \
+  --champion .ia-training/smoke/champion.json \
+  --history .ia-training/smoke/history.jsonl \
+  --archive .ia-training/smoke/archive.json \
+  --workers 1 \
+  --generations 1 \
+  --lambda 2 \
+  --screen 4 \
+  --games 10 \
+  --min-games 5 \
+  --seed 1 \
+  --sigma 0.5
+```
+
+La même commande est disponible via npm, en transmettant les options après `--` :
+
+```bash
+npm run train -- \
+  --champion .ia-training/smoke/champion.json \
+  --history .ia-training/smoke/history.jsonl \
+  --archive .ia-training/smoke/archive.json \
+  --workers 1 --generations 1 --lambda 2 --screen 4 --games 10 --min-games 5
+```
+
+Sous Windows PowerShell, utiliser `New-Item` pour créer le dossier et écrire les options sur une seule ligne :
+
+```powershell
+New-Item -ItemType Directory -Force .ia-training\smoke | Out-Null
+npm run train -- --champion .ia-training\smoke\champion.json --history .ia-training\smoke\history.jsonl --archive .ia-training\smoke\archive.json --workers 1 --generations 1 --lambda 2 --screen 4 --games 10 --min-games 5
+```
+
+Le paramètre `--env ./src/ai/game-env.js` est déjà inclus dans le script npm `train`. Si aucun fichier champion n’existe, le paquet démarre avec les poids par défaut. Le fichier `history.jsonl` contient une ligne JSON par génération et indique notamment le meilleur taux du criblage, le taux de confirmation, la borne de Wilson, le pas et la promotion éventuelle.
+
+### Lancer un entraînement réel
+
+Après la validation courte, augmenter progressivement le budget :
+
+```bash
+mkdir -p .ia-training/run-001
+node ia-training/training/run.js \
+  --env ./src/ai/game-env.js \
+  --champion .ia-training/run-001/champion.json \
+  --history .ia-training/run-001/history.jsonl \
+  --archive .ia-training/run-001/archive.json \
+  --workers 8 \
+  --generations 20 \
+  --lambda 6 \
+  --screen 80 \
+  --games 300 \
+  --min-games 150 \
+  --seed 1 \
+  --sigma 0.5
+```
+
+Options principales :
+
+- `--workers` : nombre de workers Node.js ; commencer avec le nombre de cœurs physiques, pas forcément le nombre de threads logiques ;
+- `--generations` : nombre de générations ;
+- `--lambda` : nombre de challengers par génération ;
+- `--screen` : budget de parties du criblage ;
+- `--games` : budget de confirmation du meilleur challenger ;
+- `--min-games` : minimum requis avant qu’une promotion soit possible ;
+- `--seed` : graine de reproduction de l’expérience ;
+- `--sigma` : amplitude initiale des mutations ;
+- `--simulate` : active le score d’état prospectif, mais `MoxToGame` renvoie actuellement `null` pour `simulate`, donc ce mode n’apporte pas encore de signal au moteur réel.
+
+Le processus utilise une politique champion/challenger : les challengers sont d’abord criblés, puis le meilleur est confirmé sur des graines fraîches avec un test séquentiel de Wilson. Un challenger confirmé est comparé à l’archive avant promotion afin de limiter la dérive.
+
+### Reprendre une expérience
+
+Pour reprendre une expérience, réutiliser le même chemin `--champion` et les mêmes chemins d’historique et d’archive. Le programme relit le champion et l’archive au démarrage. Il faut conserver la même version du code, le même catalogue et noter la graine utilisée ; changer le code du moteur en cours de route rend les comparaisons moins fiables.
+
+### CMA-ES et bancs synthétiques
+
+Le paquet contient aussi une implémentation sep-CMA-ES réutilisable et des bancs synthétiques :
+
+```bash
+node --test ia-training/test/run-cma.test.js ia-training/test/sepcma.test.js
+node ia-training/bench/synthetic-fixed.js
+node ia-training/bench/cma-vs-engine-mock.mjs
+```
+
+Ces bancs valident l’optimiseur, mais ne mesurent pas la difficulté réelle de MoxToGame. Les réglages de production doivent être calibrés sur le vrai moteur avec `src/ai/game-env.js`.
+
 Pour préparer un entraînement externe, consulter également :
 
 - [`docs/IA-ENV.md`](docs/IA-ENV.md)
@@ -403,12 +538,19 @@ Pour préparer un entraînement externe, consulter également :
 - [`src/ai/game-env.js`](src/ai/game-env.js)
 - [`tools/audit-ia-coverage.mjs`](tools/audit-ia-coverage.mjs)
 - [`tools/bench-selfplay.mjs`](tools/bench-selfplay.mjs)
+- [`ia-training/README.md`](ia-training/README.md)
+- [`ia-training/policy/policy.js`](ia-training/policy/policy.js)
+- [`ia-training/training/run.js`](ia-training/training/run.js)
+- [`tests/test-ia-training-integration.mjs`](tests/test-ia-training-integration.mjs)
 
 ## Résumé des commandes
 
 ```bash
 # Tous les tests
 npm test
+npm run test:ia-training
+npm run test:ai-integration
+npm run test:all
 
 # Tests IA ciblés
 node tests/test-v12-91-ia-decisions-legales.mjs
@@ -427,4 +569,7 @@ node tools/audit-ia-coverage.mjs 100 1
 
 # Audit JSON
 node tools/audit-ia-coverage.mjs 100 1 --json > audit-ia.json
+
+# Entraînement court branché sur le vrai moteur
+npm run train -- --champion .ia-training/champion.json --history .ia-training/history.jsonl --archive .ia-training/archive.json --workers 1 --generations 1 --lambda 2 --screen 4 --games 10 --min-games 5
 ```

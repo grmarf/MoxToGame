@@ -6,7 +6,11 @@
   "scripts": {
     "start": "npx --yes http-server -c-1 -p 8000",
     "test": "for f in tests/*.mjs; do node \"$f\" || exit 1; done",
-    "bench": "node tools/bench-selfplay.mjs 50 1"
+    "test:ia-training": "cd ia-training && node --test test/*.test.js",
+    "test:ai-integration": "node tests/test-ia-training-integration.mjs",
+    "test:all": "npm test && npm run test:ia-training && npm run test:ai-integration",
+    "bench": "node tools/bench-selfplay.mjs 50 1",
+    "train": "node ia-training/training/run.js --env ./src/ai/game-env.js"
   },
   "devDependencies": {}
 }

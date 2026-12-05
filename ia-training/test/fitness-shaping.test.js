@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { rankShape } from '../training/optimizers/fitness-shaping.js';
+test('rankShape: monotone transform invariance', () => { const fit = [0.3, 0.5, 0.5, 0.7, 0.9, 0.1]; const a = rankShape(fit, 3); const b = rankShape(fit.map((f) => 3 * f + 7), 3); const c = rankShape(fit.map((f) => Math.exp(f * 3) - 1), 3); for (let i = 0; i < fit.length; i++) { assert.equal(a.weights[i], b.weights[i]); assert.equal(a.weights[i], c.weights[i]); } });
+test('rankShape: ties share the same weight', () => { const { weights } = rankShape([0.5, 0.5, 0.5, 0.9], 2); assert.equal(weights[0], weights[1]); assert.equal(weights[1], weights[2]); });
+test('rankShape: weights sum to 1', () => { const { weights } = rankShape([1, 2, 3, 4, 5], 2); let s = 0; for (const w of weights) s += w; assert.ok(Math.abs(s - 1) < 1e-12); });
+test('rankShape: strictly worse than all gets ~0 weight', () => { const { weights } = rankShape([10, 9, 8, 0], 2); assert.ok(weights[3] < 1e-9); });

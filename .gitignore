@@ -1,0 +1,8 @@
+# Sorties locales des entraînements et benchmarks IA
+.ia-training/
+ia-training/runs/
+champion.json
+archive.json
+history.jsonl
+bench-*.txt
+audit-ia-*.json

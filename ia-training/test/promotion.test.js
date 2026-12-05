@@ -1,0 +1,10 @@
+import { test } from "node:test"; import assert from "node:assert";
+import { wilsonLower, wilsonUpper, shouldPromote, evaluateChallenger } from "../training/promotion.js";
+test("wilsonLower: edges", () => { assert.equal(wilsonLower(0, 0), 0); assert.equal(wilsonLower(0, 100), 0); assert.ok(wilsonLower(100, 100) > 0.9); assert.ok(wilsonLower(70, 100) > 0.5); assert.ok(wilsonLower(55, 100) < 0.5); assert.ok(wilsonLower(60, 100) > 0.5); });
+test("wilsonUpper symmetric", () => { assert.equal(wilsonUpper(0, 0), 1); assert.ok(wilsonUpper(100, 100) >= 0.9); assert.ok(wilsonUpper(30, 100) < 0.5); });
+test("shouldPromote requires minGames", () => { const r = shouldPromote({ aWins: 4, bWins: 0, draws: 0, minGames: 10 }); assert.equal(r.promote, false); assert.equal(r.reason, "insufficient-games"); });
+test("shouldPromote: 100% winrate promotes at n>=150", () => { assert.equal(shouldPromote({ aWins: 150, bWins: 0, draws: 0, minGames: 150 }).promote, true); });
+test("shouldPromote: 50% does not promote", () => { assert.equal(shouldPromote({ aWins: 75, bWins: 75, draws: 0, minGames: 150 }).promote, false); });
+test("draws count half", () => { assert.equal(shouldPromote({ aWins: 50, bWins: 50, draws: 100, minGames: 150 }).promote, false); });
+test("evaluateChallenger early-stops on hopeless", () => { let calls = 0; const playBatch = () => { calls++; return { aWins: 1, bWins: 19, draws: 0 }; }; const r = evaluateChallenger({ playBatch, targetGames: 500, minGames: 150, batchSize: 20 }); assert.equal(r.promote, false); assert.equal(r.earlyStop, true); assert.ok(calls < 25, "calls=" + calls); });
+test("evaluateChallenger early-accepts clearly-winning", () => { const playBatch = () => ({ aWins: 19, bWins: 1, draws: 0 }); const r = evaluateChallenger({ playBatch, targetGames: 500, minGames: 150, batchSize: 20 }); assert.equal(r.promote, true); });
