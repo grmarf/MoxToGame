@@ -45,7 +45,7 @@ function usage() {
     '',
     'Les deux politiques rencontrent les mêmes decks et les deux sièges pour chaque graine.',
     'Les poids de simulation sont désactivés : game-env.simulate() renvoie actuellement null.'
-  ].join('\\n');
+  ].join('\n');
 }
 
 async function loadWeights(file, index = 0, allowArchive = false) {
@@ -118,7 +118,7 @@ function addGame(report, game, aWasPlayer) {
 
 async function main() {
   const options = argumentsOf(process.argv.slice(2));
-  if (options.help) { process.stdout.write(usage() + '\\n'); return; }
+  if (options.help) { process.stdout.write(usage() + '\n'); return; }
   const [weightsA, weightsB] = await Promise.all([
     loadWeights(options.a),
     loadWeights(options.b, options.bIndex, true)
@@ -144,7 +144,7 @@ async function main() {
       const second = playOne(env, makePolicy(weightsB, rngB, options.temperature), makePolicy(weightsA, rngA, options.temperature), seed, options);
       addGame(report, second, false);
       if ((i + 1) % 25 === 0 || i + 1 === options.pairs) {
-        process.stdout.write(`Paires : ${i + 1}/${options.pairs}\\r`);
+        process.stdout.write(`Paires : ${i + 1}/${options.pairs}\r`);
       }
     }
   } finally {
@@ -156,8 +156,8 @@ async function main() {
   report.winRateA = resolved ? report.aWins / resolved : null;
   report.averageTurns = report.games ? report.totalTurns / report.games : 0;
   report.completionRate = report.games ? (report.games - report.incomplete) / report.games : 0;
-  process.stdout.write('\\n\\n=== Résultat benchmark ===\\n');
-  process.stdout.write(JSON.stringify(report, null, 2) + '\\n');
+  process.stdout.write('\n\n=== Résultat benchmark ===\n');
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n');
   if (report.incomplete > 0) process.exitCode = 2;
 }
 
